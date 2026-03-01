@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>科學五日訓練系統 v3</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #000; color: #fff; font-family: -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; overflow-x: hidden; }
+        .tab-active { border-bottom: 4px solid #fff; color: #fff; font-weight: 900; }
+        .card-done { opacity: 0.2; filter: grayscale(100%); text-decoration: line-through; }
+        button { touch-action: manipulation; }
+        input, select { background: #2C2C2E; color: white; border: 1px solid #3A3A3C; border-radius: 12px; padding: 12px; font-size: 16px; }
+    </style>
+</head>
+<body class="mb-10">
+    <div id="header-bg" class="sticky top-0 z-30 transition-colors duration-700">
+        <div class="pt-12 pb-6 px-6 text-center bg-black/30 backdrop-blur-xl">
+            <div id="day-label" class="text-black font-black text-xs tracking-[0.3em] opacity-60 mb-1 uppercase">LOADING</div>
+            <div class="flex justify-center items-baseline">
+                <span id="timer-display" class="text-8xl font-black font-mono tracking-tighter transition-all">0</span>
+                <span class="text-lg font-bold ml-2 opacity-50 text-black">SEC</span>
+            </div>
+            <div id="action-hint" class="text-[10px] text-black font-bold mt-2 opacity-40 uppercase tracking-widest">Scientific Training</div>
+        </div>
+        <div class="flex bg-black/80 border-b border-white/10" id="nav-tabs"></div>
+    </div>
+
+    <div id="list-container" class="p-4 space-y-4"></div>
+
+    <div class="px-4 mt-6 pb-24">
+        <button onclick="showAddModal()" class="w-full py-4 rounded-3xl border-2 border-dashed border-white/20 text-white/40 font-bold active:bg-white/5 transition-all">
+            + 增加今天想練的動作
+        </button>
+    </div>
+
+    <div id="add-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-md p-4">
+        <div class="bg-[#1C1C1E] w-full max-w-sm p-8 rounded-[2.5rem] border border-white/10 shadow-2xl transition-all transform translate-y-0">
+            <h3 class="text-2xl font-black mb-6">新增動作</h3>
+            <div class="flex flex-col gap-4">
+                <div class="flex flex-col gap-1">
+                    <label class="text-[10px] font-bold opacity-40 ml-1">動作名稱</label>
+                    <input type="text" id="new-name" placeholder="例如：啞鈴斜推">
+                </div>
+                <div class="flex gap-4">
+                    <div class="flex flex-col gap-1 w-1/2">
+                        <label class="text-[10px] font-bold opacity-40 ml-1">總組數</label>
+                        <input type="number" id="new-sets" placeholder="4">
+                    </div>
+                    <div class="flex flex-col gap-1 w-1/2">
+                        <label class="text-[10px] font-bold opacity-40 ml-1">次數範疇</label>
+                        <input type="text" id="new-reps" placeholder="8-12">
+                    </div>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label class="text-[10px] font-bold opacity-40 ml-1">休息秒數</label>
+                    <select id="new-time">
+                        <option value="60">60秒 (代謝/補強)</option>
+                        <option value="90">90秒 (輔助/二三頭)</option>
+                        <option value="150">150秒 (臥推/肩推)</option>
+                        <option value="180">180秒 (深蹲/硬舉)</option>
+                    </select>
+                </div>
+                <div class="flex gap-4 mt-6">
+                    <button onclick="hideAddModal()" class="flex-1 py-4 rounded-2xl bg-white/5 font-bold text-white/60">取消</button>
+                    <button onclick="addNewExercise()" id="confirm-btn" class="flex-1 py-4 rounded-2xl text-black font-black shadow-lg">確認加入</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const config = {
+            days: ["週一", "週二", "週三", "週四", "週五"],
+            themes: ["#FF9F0A", "#0A84FF", "#FF453A", "#BF5AF2", "#32D74B"],
+            data: [
+                [ // 週一 
+                    {n: "槓鈴臥推", s: 4, r: "4–6", t: 150, g: "主項", p: "RIR 1, 末組 RIR 0"},
+                    {n: "機械平板推胸", s: 3, r: "8–10", t: 90, g: "中段", p: "穩定輸出"},
+                    {n: "上斜啞鈴推", s: 3, r: "8–12", t: 90, g: "上胸", p: "離心 2-3s"},
+                    {n: "Cable 上胸夾胸", s: 3, r: "12–15", t: 60, g: "代謝", p: "頂峰收縮 1s"},
+                    {n: "Cable 下胸夾胸", s: 3, r: "12–15", t: 60, g: "代謝", p: "連續張力"},
+                    {n: "機械肩推", s: 3, r: "8–12", t: 90, g: "肩補", p: "維持力量"},
+                    {n: "側平舉", s: 5, r: "15–20", t: 60, g: "側肩", p: "高張力"},
+                    {n: "繩索下壓", s: 3, r: "10–15", t: 60, g: "三頭", p: "不超組"},
+                    {n: "過頭三頭伸展", s: 3, r: "10–15", t: 60, g: "三頭", p: "長頭刺激"}
+                ],
+                [ // 週二 [cite: 2, 3, 4]
+                    {n: "高位下拉 (寬握)", s: 4, r: "6–8", t: 90, g: "A1區", p: "闊背寬度"},
+                    {n: "胸托划船 (中立)", s: 4, r: "8–10", t: 90, g: "A2區", p: "中背厚度"},
+                    {n: "單手下拉", s: 3, r: "10–12", t: 60, g: "B區", p: "肩胛下壓"},
+                    {n: "直臂下拉", s: 3, r: "12–15", t: 60, g: "B區", p: "完整伸展"},
+                    {n: "坐姿划船 (拉胸)", s: 4, r: "10–12", t: 90, g: "C1區", p: "上背強化"},
+                    {n: "反向飛鳥", s: 4, r: "12–20", t: 60, g: "C2區", p: "後三角主刺激"},
+                    {n: "繩索彎舉", s: 4, r: "10–15", t: 60, g: "D區二頭", p: "RIR 1"},
+                    {n: "斜板啞鈴彎舉", s: 4, r: "8–12", t: 60, g: "D區二頭", p: "RIR 1"},
+                    {n: "反向飛鳥 (輕)", s: 4, r: "15–20", t: 60, g: "D區後肩", p: "補量"}
+                ],
+                [ // 週三 [cite: 3]
+                    {n: "槓鈴深蹲", s: 4, r: "4–6", t: 180, g: "①主項", p: "唯一大主項"},
+                    {n: "腿推 (中高腳)", s: 4, r: "8–12", t: 120, g: "②輔助", p: "末組強迫 1-2 下"},
+                    {n: "保加利亞蹲", s: 3, r: "8–12", t: 90, g: "③單邊", p: "離心 2-3s"},
+                    {n: "腿屈伸", s: 4, r: "12–15", t: 60, g: "④補強", p: "頂峰停 1s"},
+                    {n: "臥式腿彎舉", s: 5, r: "10–15", t: 60, g: "⑤股二", p: "避開髖伸"},
+                    {n: "小腿訓練", s: 5, r: "12–20", t: 60, g: "⑥小腿", p: "頂峰停 1s"}
+                ],
+                [ // 週四 [cite: 4, 5]
+                    {n: "槓鈴肩推", s: 4, r: "4–6", t: 150, g: "A1區", p: "機械張力最大化"},
+                    {n: "史密斯肩推", s: 3, r: "8–10", t: 120, g: "A2區", p: "中重量代謝"},
+                    {n: "啞鈴側平舉", s: 4, r: "10–15", t: 60, g: "B1區", p: "標準品質"},
+                    {n: "Cable 側平舉", s: 3, r: "12–15", t: 60, g: "B2區", p: "單邊高張力"},
+                    {n: "側平舉 半/全程", s: 2, r: "力竭", t: 60, g: "B3區", p: "遞減邏輯"},
+                    {n: "上斜機械推胸", s: 3, r: "10–12", t: 90, g: "C維持", p: "維持神經適應"},
+                    {n: "繩索下壓", s: 3, r: "10–15", t: 60, g: "D三頭", p: "RIR 1"},
+                    {n: "過頭繩索伸展", s: 3, r: "12–15", t: 60, g: "D三頭", p: "長頭刺激"}
+                ],
+                [ // 週五 [cite: 5]
+                    {n: "傳統硬舉", s: 4, r: "3–5", t: 180, g: "A主項", p: "Top + Back-off"},
+                    {n: "胸托划船", s: 3, r: "8–12", t: 90, g: "B背補", p: "減少下背負擔"},
+                    {n: "繩索下拉", s: 3, r: "10–15", t: 90, g: "B背補", p: "肌肥大刺激"},
+                    {n: "反向飛鳥", s: 3, r: "12–20", t: 60, g: "C後三角", p: "RIR 1-2"},
+                    {n: "繩索彎舉", s: 3, r: "10–15", t: 60, g: "D二頭", p: "RIR 1-2"},
+                    {n: "斜板啞鈴彎舉", s: 2, r: "12–15", t: 60, g: "D二頭", p: "低神經負擔"}
+                ]
+            ].map(d => d.map(x => ({...x, curr: 0})))
+        };
+
+        let curDay = Math.max(0, Math.min(new Date().getDay() - 1, 4));
+        if(new Date().getDay() === 0) curDay = 0; 
+
+        let timeLeft = 0;
+        let timerObj = null;
+
+        function runTimer(sec) {
+            clearInterval(timerObj);
+            timeLeft = sec;
+            updateUI();
+            timerObj = setInterval(() => {
+                if(timeLeft > 0) {
+                    timeLeft--;
+                    updateUI();
+                } else {
+                    clearInterval(timerObj);
+                    if(navigator.vibrate) navigator.vibrate([150, 50, 150]);
+                }
+            }, 1000);
+        }
+
+        function updateUI() {
+            const el = document.getElementById('timer-display');
+            el.innerText = timeLeft;
+            el.style.color = (timeLeft <= 10 && timeLeft > 0) ? 'white' : 'black';
+            document.getElementById('action-hint').innerText = timeLeft > 0 ? "RESTING" : "GET READY";
+        }
+
+        function refresh() {
+            const theme = config.themes[curDay];
+            document.getElementById('header-bg').style.backgroundColor = theme;
+            document.getElementById('day-label').innerText = ["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY"][curDay];
+            document.getElementById('confirm-btn').style.backgroundColor = theme;
+
+            document.getElementById('nav-tabs').innerHTML = config.days.map((d, i) => `
+                <div onclick="curDay=${i};refresh()" class="flex-1 py-4 text-center text-[10px] font-black cursor-pointer tracking-widest ${curDay===i?'tab-active':''}">
+                    ${d}
+                </div>
+            `).join('');
+
+            document.getElementById('list-container').innerHTML = config.data[curDay].map((ex, i) => {
+                const done = ex.curr >= ex.s;
+                return `
+                <div class="bg-[#1C1C1E] p-6 rounded-[2.5rem] flex justify-between items-center border border-white/5 shadow-lg ${done?'card-done':''}">
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-[9px] px-2 py-0.5 rounded-full bg-white/10 font-bold" style="color:${theme}">${ex.g || 'EXTRA'}</span>
+                            <span class="font-bold text-xl tracking-tight text-white">${ex.n}</span>
+                        </div>
+                        <div class="text-xs text-gray-400 font-medium">${ex.s}組 × ${ex.r} <span class="mx-1 opacity-30">|</span> <span class="italic text-gray-500">${ex.p || ''}</span></div>
+                    </div>
+                    <div class="flex flex-col items-center gap-2">
+                        <span class="text-xs font-black tracking-tighter" style="color:${theme}">${ex.curr}/${ex.s}</span>
+                        <button onclick="doSet(${i})" class="w-14 h-14 rounded-2xl flex items-center justify-center active:scale-90 transition-transform shadow-2xl" style="background-color:${theme}">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="4"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                        </button>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        window.doSet = (idx) => {
+            const item = config.data[curDay][idx];
+            if(item.curr < item.s) {
+                item.curr++;
+                runTimer(item.t);
+                refresh();
+            }
+        };
+
+        window.showAddModal = () => document.getElementById('add-modal').classList.remove('hidden');
+        window.hideAddModal = () => document.getElementById('add-modal').classList.add('hidden');
+        window.addNewExercise = () => {
+            const name = document.getElementById('new-name').value;
+            const sets = parseInt(document.getElementById('new-sets').value);
+            const reps = document.getElementById('new-reps').value;
+            const time = parseInt(document.getElementById('new-time').value);
+
+            if(name && sets && reps) {
+                config.data[curDay].push({ n: name, s: sets, r: reps, t: time, curr: 0 });
+                refresh();
+                hideAddModal();
+                document.getElementById('new-name').value = '';
+                document.getElementById('new-sets').value = '';
+                document.getElementById('new-reps').value = '';
+            } else { alert("請填寫完整資訊"); }
+        };
+
+        refresh();
+    </script>
+</body>
+</html>
